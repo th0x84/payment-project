@@ -1,0 +1,26 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      # Exposes the backend to your local machine so the frontend can reach it
+      - "3001:3001"
+    env_file:
+      - ./backend/.env
+    environment:
+      # Ensures the container binds to the right port
+      - BACKEND_PORT=3001
+
+  frontend:
+    build: ./frontend
+    ports:
+      # Maps Nginx port 80 to your local port 8080
+      - "8080:80"
+    depends_on:
+      - backend
+
+  # 🚀 The Automated Webhook Tunnel
+  tunnel:
+    image: node:18-alpine
+    command: npx smee-client --url https://smee.io/Ol9PBgOanpyX1q --target http://backend:3001/api/webhooks
+    depends_on:
+      - backend
