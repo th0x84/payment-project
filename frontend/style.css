@@ -189,6 +189,7 @@ body {
 }
 
 .modal-content {
+  position: relative;
   background: white;
   padding: 2.5rem 2rem;
   border-radius: 16px;
@@ -198,10 +199,40 @@ body {
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
   transform: translateY(30px);
   transition: transform 0.3s ease;
+  cursor: default;
 }
 
 .modal-overlay.show .modal-content {
   transform: translateY(0);
+}
+
+.modal-overlay.show {
+  cursor: pointer;
+}
+
+.modal-close-x {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
+  color: #999;
+  cursor: pointer;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  line-height: 1;
+  padding: 0;
+}
+
+.modal-close-x:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+  color: #333;
 }
 
 .modal-icon {

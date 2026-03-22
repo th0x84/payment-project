@@ -31,15 +31,25 @@ function showModal(isSuccess, message) {
   }, 10);
 }
 
-// Close Modal Listener
-document.getElementById("close-modal-btn").addEventListener("click", () => {
+// Close Modal (shared logic)
+function closeModal() {
   const modal = document.getElementById("result-modal");
   modal.classList.remove("show");
   setTimeout(() => {
     modal.classList.add("hidden");
-    // Clean the URL params so a refresh doesn't re-show the modal
     window.history.replaceState({}, "", BASE_URL);
   }, 300);
+}
+
+// Close via "Continue Shopping" button
+document.getElementById("close-modal-btn").addEventListener("click", closeModal);
+
+// Close via ✕ button
+document.getElementById("close-modal-x").addEventListener("click", closeModal);
+
+// Close via backdrop click (clicking outside modal content)
+document.getElementById("result-modal").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeModal();
 });
 
 // --- CHECK URL PARAMS ON PAGE LOAD (handles redirect return) ---
