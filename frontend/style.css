@@ -254,6 +254,10 @@ body {
   color: #c62828;
 }
 
+.modal-cancel #modal-title {
+  color: #e65100;
+}
+
 #modal-message {
   color: var(--text-muted);
   margin-bottom: 2rem;

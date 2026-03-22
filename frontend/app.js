@@ -6,16 +6,21 @@ const SHIPPING_COST = 2.0; // Static shipping cost
 const BASE_URL = window.location.origin + window.location.pathname;
 
 // --- MODAL CONTROLLER ---
-function showModal(isSuccess, message) {
+// type: 'success' | 'error' | 'cancel'
+function showModal(type, message) {
   const modal = document.getElementById("result-modal");
   const icon = document.getElementById("modal-icon");
   const title = document.getElementById("modal-title");
   const messageEl = document.getElementById("modal-message");
 
-  if (isSuccess) {
+  if (type === "success") {
     modal.className = "modal-overlay modal-success";
     icon.textContent = "✅";
     title.textContent = "Payment Successful!";
+  } else if (type === "cancel") {
+    modal.className = "modal-overlay modal-cancel";
+    icon.textContent = "⚠️";
+    title.textContent = "Payment Not Completed";
   } else {
     modal.className = "modal-overlay modal-error";
     icon.textContent = "❌";
@@ -59,19 +64,22 @@ function checkPaymentResult() {
 
   if (paymentStatus === "success") {
     showModal(
-      true,
+      "success",
       "Thank you for your order! Your Man City jersey is being prepared for shipment.",
     );
     return true;
   } else if (paymentStatus === "failure") {
     showModal(
-      false,
+      "error",
       "There was an issue processing your payment. Please try again or contact support.",
     );
     return true;
   } else if (paymentStatus === "cancel") {
-    // User cancelled — no modal, but clean the URL
-    window.history.replaceState({}, "", BASE_URL);
+    showModal(
+      "cancel",
+      "Your payment was not completed. You can try again whenever you're ready.",
+    );
+    return true;
   }
   return false;
 }
@@ -130,18 +138,21 @@ async function initRevolutPay() {
       // Fallback callbacks — fire if the SDK uses popup mode instead of redirect
       onSuccess() {
         showModal(
-          true,
+          "success",
           "Thank you for your order! Your Man City jersey is being prepared for shipment.",
         );
       },
       onError(error) {
         showModal(
-          false,
+          "error",
           "There was an issue processing your payment: " + error.message,
         );
       },
       onCancel() {
-        console.log("User cancelled the payment process.");
+        showModal(
+          "cancel",
+          "Your payment was not completed. You can try again whenever you're ready.",
+        );
       },
     });
   } catch (error) {
