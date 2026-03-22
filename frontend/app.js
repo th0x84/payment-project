@@ -1,9 +1,9 @@
 const amountInput = document.getElementById("amount");
 const checkoutBtn = document.getElementById("start-checkout-btn");
 const revolutPayContainer = document.getElementById("revolut-pay-button");
-let revolutPayInstance = null;
 
 const SHIPPING_COST = 2.0; // Static shipping cost
+const BASE_URL = window.location.origin + window.location.pathname;
 
 // --- MODAL CONTROLLER ---
 function showModal(isSuccess, message) {
@@ -13,18 +13,18 @@ function showModal(isSuccess, message) {
   const messageEl = document.getElementById("modal-message");
 
   if (isSuccess) {
+    modal.className = "modal-overlay modal-success";
     icon.textContent = "✅";
     title.textContent = "Payment Successful!";
-    title.style.color = "#2e7d32"; // Success Green
   } else {
+    modal.className = "modal-overlay modal-error";
     icon.textContent = "❌";
     title.textContent = "Payment Failed";
-    title.style.color = "#c62828"; // Error Red
   }
 
   messageEl.textContent = message;
 
-  // Trigger animation
+  // Trigger animation (remove hidden, then add show for CSS transition)
   modal.classList.remove("hidden");
   setTimeout(() => {
     modal.classList.add("show");
@@ -37,18 +37,47 @@ document.getElementById("close-modal-btn").addEventListener("click", () => {
   modal.classList.remove("show");
   setTimeout(() => {
     modal.classList.add("hidden");
+    // Clean the URL params so a refresh doesn't re-show the modal
+    window.history.replaceState({}, "", BASE_URL);
   }, 300);
 });
+
+// --- CHECK URL PARAMS ON PAGE LOAD (handles redirect return) ---
+function checkPaymentResult() {
+  const params = new URLSearchParams(window.location.search);
+  const paymentStatus = params.get("payment");
+
+  if (paymentStatus === "success") {
+    showModal(
+      true,
+      "Thank you for your order! Your Man City jersey is being prepared for shipment.",
+    );
+    return true;
+  } else if (paymentStatus === "failure") {
+    showModal(
+      false,
+      "There was an issue processing your payment. Please try again or contact support.",
+    );
+    return true;
+  } else if (paymentStatus === "cancel") {
+    // User cancelled — no modal, but clean the URL
+    window.history.replaceState({}, "", BASE_URL);
+  }
+  return false;
+}
+
+// Run on page load — show modal if returning from a redirect
+checkPaymentResult();
 // ------------------------
 
-// Step 1: Initialize Widget on Load
+// Initialize Widget
 async function initRevolutPay() {
   try {
     // Fetch Public Key dynamically from backend
     const configRes = await fetch("http://localhost:3001/api/config");
     const { publicKey } = await configRes.json();
 
-    // Initialize Revolut Payments SDK (for deferred order creation with public key)
+    // Initialize Revolut Payments SDK
     const { revolutPay } = await RevolutCheckout.payments({
       locale: "en",
       mode: "sandbox",
@@ -59,14 +88,12 @@ async function initRevolutPay() {
     checkoutBtn.classList.add("hidden");
     revolutPayContainer.classList.remove("hidden");
 
-    // Mount the Revolut Pay button
+    // Mount the Revolut Pay button with redirect URLs for reliable post-payment handling
     revolutPay.mount(revolutPayContainer, {
       createOrder: async () => {
-        // Get amount from UI and add shipping
         const itemAmount = parseFloat(amountInput.value);
         const totalAmount = Math.round((itemAmount + SHIPPING_COST) * 100);
 
-        // Request backend to securely create order
         const response = await fetch("http://localhost:3001/api/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -78,25 +105,32 @@ async function initRevolutPay() {
 
         if (!response.ok) throw new Error("Failed to create order");
         const orderData = await response.json();
-        console.log(orderData);
+        console.log("Order created:", orderData);
 
-        // Return the order's public_id to the widget to finalize checkout
         return { publicId: orderData.public_id };
       },
 
-      onSuccess: () => {
+      // Redirect URLs — Revolut redirects back here after payment
+      redirectUrls: {
+        success: BASE_URL + "?payment=success",
+        failure: BASE_URL + "?payment=failure",
+        cancel: BASE_URL + "?payment=cancel",
+      },
+
+      // Fallback callbacks — fire if the SDK uses popup mode instead of redirect
+      onSuccess() {
         showModal(
           true,
           "Thank you for your order! Your Man City jersey is being prepared for shipment.",
         );
       },
-      onError: (error) => {
+      onError(error) {
         showModal(
           false,
           "There was an issue processing your payment: " + error.message,
         );
       },
-      onCancel: () => {
+      onCancel() {
         console.log("User cancelled the payment process.");
       },
     });
@@ -108,7 +142,7 @@ async function initRevolutPay() {
   }
 }
 
-// Wait for the Revolut SDK to fully load (embed.js is loaded asynchronously)
+// Wait for the Revolut SDK to fully load
 function waitForSDK(timeout = 10000) {
   return new Promise((resolve, reject) => {
     const start = Date.now();

@@ -215,6 +215,14 @@ body {
   color: var(--text-main);
 }
 
+.modal-success #modal-title {
+  color: #2e7d32;
+}
+
+.modal-error #modal-title {
+  color: #c62828;
+}
+
 #modal-message {
   color: var(--text-muted);
   margin-bottom: 2rem;
