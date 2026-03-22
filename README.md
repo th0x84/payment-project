@@ -1,6 +1,6 @@
-# Revolut Pay – E2E Checkout Demo
+# Revolut Pay Checkout Demo
 
-A full-stack demo application showcasing the **Revolut Pay** payment integration. It features a checkout page selling a Manchester City jersey, powered by the Revolut Pay widget, a Node.js backend for secure order creation, and webhook-based order status tracking — all running in Docker.
+Full-stack demo of a Revolut Pay integration. A checkout page for a Manchester City jersey, with a Node.js backend handling order creation and webhook verification, all running in Docker.
 
 ---
 
@@ -9,12 +9,7 @@ A full-stack demo application showcasing the **Revolut Pay** payment integration
 - [Architecture Overview](#architecture-overview)
 - [Project Structure](#project-structure)
 - [How It Works](#how-it-works)
-  - [Checkout Flow](#checkout-flow)
-  - [Webhook Flow](#webhook-flow)
 - [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Setup](#setup)
-  - [Running the App](#running-the-app)
 - [Environment Variables](#environment-variables)
 - [API Reference](#api-reference)
 - [Tech Stack](#tech-stack)
@@ -28,14 +23,14 @@ A full-stack demo application showcasing the **Revolut Pay** payment integration
 |  Docker Compose                                                       |
 |                                                                       |
 |  +-------------------+   +-------------------+   +-----------------+  |
-|  |    Frontend        |   |    Backend         |   |    Tunnel        |  
-|  |    (Nginx)         |   |    (Express)       |   |    (smee.io)     |  
-|  |                    |   |                    |   |                  |  
-|  |  Static HTML/CSS   |-->|  /api/config       |   |  Forwards        |  
-|  |  + Revolut Pay     |   |  /api/orders       |   |  webhooks from   |  
-|  |    SDK widget      |   |  /api/webhooks     |<--|  Revolut to      |  
-|  |                    |   |                    |   |  localhost       |  
-|  |  Port: 8080        |   |  Port: 3001        |   |                  |  
+|  |    Frontend        |   |    Backend         |   |    Tunnel        |
+|  |    (Nginx)         |   |    (Express)       |   |    (smee.io)     |
+|  |                    |   |                    |   |                  |
+|  |  Static HTML/CSS   |-->|  /api/config       |   |  Forwards        |
+|  |  + Revolut Pay     |   |  /api/orders       |   |  webhooks from   |
+|  |    SDK widget      |   |  /api/webhooks     |<--|  Revolut to      |
+|  |                    |   |                    |   |  localhost       |
+|  |  Port: 8080        |   |  Port: 3001        |   |                  |
 |  +-------------------+   +-------------------+   +-----------------+  |
 |                                    |                                  |
 |                                    v                                  |
@@ -53,8 +48,6 @@ A full-stack demo application showcasing the **Revolut Pay** payment integration
                           +----------------------+
 ```
 
-**Three Docker services work together:**
-
 | Service      | Image           | Role                                                        | Port      |
 |--------------|-----------------|-------------------------------------------------------------|-----------|
 | **frontend** | `nginx:alpine`  | Serves the static checkout page with the Revolut Pay widget | `8080:80` |
@@ -67,24 +60,24 @@ A full-stack demo application showcasing the **Revolut Pay** payment integration
 
 ```
 revolut-pay/
-├── docker-compose.yml          # Orchestrates all three services
-├── README.md                   # This file
+├── docker-compose.yml
+├── README.md
 │
 ├── backend/
-│   ├── Dockerfile              # Node.js 18 Alpine image
-│   ├── .env                    # Actual environment variables (git-ignored)
-│   ├── .example.env            # Documented example with working keys
-│   ├── package.json            # Express, cors, dotenv dependencies
-│   ├── server.js               # Main API server (orders, config, webhooks)
-│   └── webhook-setup.js        # One-time script to register a webhook with Revolut
+│   ├── Dockerfile
+│   ├── .env                 # git-ignored
+│   ├── .example.env         # copy this to .env
+│   ├── package.json
+│   ├── server.js            # main API server
+│   └── webhook-setup.js     # one-time webhook registration script
 │
 └── frontend/
-    ├── Dockerfile              # Nginx Alpine image
-    ├── index.html              # Checkout page with Revolut Pay SDK
-    ├── app.js                  # Widget initialization, order flow, modal logic
-    ├── style.css               # Responsive checkout UI styling
+    ├── Dockerfile
+    ├── index.html
+    ├── app.js
+    ├── style.css
     └── images/
-        └── jersey.png          # Product image
+        └── jersey.png
 ```
 
 ---
@@ -93,67 +86,20 @@ revolut-pay/
 
 ### Checkout Flow
 
-```
-Customer                    Frontend (Browser)              Backend (Express)           Revolut API
-    │                              │                              │                         │
-    │  1. Opens page               │                              │                         │
-    │────────────────────────────▶ │                              │                         │
-    │                              │  2. GET /api/config          │                         │
-    │                              │────────────────────────────▶ │                         │
-    │                              │  ◀── { publicKey }           │                         │
-    │                              │                              │                         │
-    │                              │  3. Initialize SDK           │                         │
-    │                              │     with publicKey           │                         │
-    │                              │                              │                         │
-    │  4. Clicks "Revolut Pay"     │                              │                         │
-    │────────────────────────────▶ │                              │                         │
-    │                              │  5. POST /api/orders         │                         │
-    │                              │     { amount, currency }     │                         │
-    │                              │────────────────────────────▶ │                         │
-    │                              │                              │  6. POST /api/1.0/orders│
-    │                              │                              │────────────────────────▶│
-    │                              │                              │  ◀── { id, public_id }  │
-    │                              │  ◀── { public_id }           │                         │
-    │                              │                              │                         │
-    │                              │  7. Revolut Pay popup /      │                         │
-    │  ◀───────── redirect ────────│     redirect for payment     │                         │
-    │                              │                              │                         │
-    │  8. Payment completes        │                              │                         │
-    │────── redirect back ────────▶│                              │                         │
-    │                              │  9. Show success/failure     │                         │
-    │  ◀───── modal ───────────────│     modal from URL params    │                         │
-```
-
-**Key details:**
-- The frontend fetches the **public key** from the backend (never hardcoded in client code)
-- Orders are created **server-side** using the secret key for security
-- After payment, Revolut redirects back with `?payment=success` or `?payment=failure`
-- The frontend reads the URL parameter on page load and shows the appropriate modal
+1. Page loads, frontend fetches the public key from `GET /api/config`
+2. Revolut Pay SDK initializes with that key
+3. User clicks the Revolut Pay button
+4. Frontend calls `POST /api/orders` to create an order server-side
+5. Revolut opens a popup/redirect for the user to complete payment
+6. After payment, Revolut redirects back with `?payment=success`, `?payment=failure`, or `?payment=cancel`
+7. Frontend reads the URL param and shows the appropriate result modal
 
 ### Webhook Flow
 
-```
-Revolut API                 smee.io                     Backend (Express)         In-Memory Store
-    │                          │                              │                         │
-    │  1. Payment event        │                              │                         │
-    │    (ORDER_COMPLETED)     │                              │                         │
-    │────────────────────────▶ │                              │                         │
-    │                          │  2. Forward to localhost     │                         │
-    │                          │────────────────────────────▶ │                         │
-    │                          │                              │  3. Verify HMAC-SHA256  │
-    │                          │                              │     signature           │
-    │                          │                              │                         │
-    │                          │                              │  4. Update order status │
-    │                          │                              │────────────────────────▶│
-    │                          │                              │     PENDING → COMPLETED │
-    │                          │  ◀── 200 OK                  │                         │
-```
-
-**Key details:**
-- Revolut sends webhook events to a public [smee.io](https://smee.io) URL
-- The **tunnel** service forwards these events to the backend running on `localhost`
-- The backend verifies the webhook signature using `HMAC-SHA256` with the webhook signing secret
-- Order status is updated in the in-memory `Map` store
+1. Revolut sends a webhook event (e.g. `ORDER_COMPLETED`) to the smee.io URL
+2. The tunnel container forwards it to the backend at `/api/webhooks`
+3. Backend verifies the HMAC-SHA256 signature using the webhook secret
+4. If valid, updates the order status in the in-memory store
 
 ---
 
@@ -161,42 +107,44 @@ Revolut API                 smee.io                     Backend (Express)       
 
 ### Prerequisites
 
-- [Docker](https://docs.docker.com/get-docker/) and Docker Compose installed
-- No other services running on ports **3001** and **8080**
+- [Docker](https://docs.docker.com/get-docker/) and Docker Compose
+- Ports **3001** and **8080** available
 
 ### Setup
 
-1. **Clone the repository:**
+1. Clone the repo and cd into it:
    ```bash
    git clone <repository-url>
    cd revolut-pay
    ```
 
-2. **Create the environment file:**
+2. Copy the example env file:
    ```bash
    cp backend/.example.env backend/.env
    ```
-   > The `.example.env` ships with pre-configured working keys. See [Environment Variables](#environment-variables) for details.
+   The included keys are pre-configured and work out of the box.
 
-### Running the App
+### Run
 
 ```bash
-# Build and start all services
 docker compose up --build -d
+```
 
-# View live logs from all containers
+Open **http://localhost:8080** in your browser.
+
+### Logs
+
+```bash
 docker compose logs -f
 ```
 
-Once running, open **http://localhost:8080** in your browser.
-
-### Stopping the App
+### Stop
 
 ```bash
 docker compose down
 ```
 
-### Rebuilding After Code Changes
+### Rebuild after changes
 
 ```bash
 docker compose down && docker compose up --build -d
@@ -206,7 +154,7 @@ docker compose down && docker compose up --build -d
 
 ## Environment Variables
 
-All variables are configured in `backend/.env` (copy from `backend/.example.env`).
+Configured in `backend/.env` (copy from `backend/.example.env`).
 
 | Variable                  | Description                                                             |
 |---------------------------|-------------------------------------------------------------------------|
@@ -216,7 +164,7 @@ All variables are configured in `backend/.env` (copy from `backend/.example.env`
 | `BACKEND_PORT`            | Port the Express server listens on (default: `3001`)                    |
 | `FRONTEND_PORT`           | Port the Nginx frontend is mapped to on localhost (default: `8080`)     |
 
-> ⚠️ The keys in `.example.env` are fully functional for E2E testing in sandbox mode. Changing them (e.g. merchant API keys, webhook secret) will require additional setup — see the `.example.env` file for full details.
+> The keys in `.example.env` are fully functional for sandbox testing. If you swap them, you'll need to re-register the webhook and update your smee.io tunnel URL.
 
 ---
 
@@ -224,7 +172,7 @@ All variables are configured in `backend/.env` (copy from `backend/.example.env`
 
 ### `GET /api/config`
 
-Returns the public key for the frontend to initialize the Revolut Pay SDK.
+Returns the public key for initializing the Revolut Pay SDK.
 
 **Response:** `{ "publicKey": "pk_..." }`
 
@@ -232,15 +180,15 @@ Returns the public key for the frontend to initialize the Revolut Pay SDK.
 
 ### `POST /api/orders`
 
-Creates a new order via the Revolut Merchant API.
+Creates an order via the Revolut Merchant API.
 
 **Request body:**
 ```json
 { "amount": 9199, "currency": "GBP" }
 ```
-> Amount is in minor units (e.g. `9199` = £91.99)
+Amount is in minor units (9199 = £91.99).
 
-**Response:** Full order object from Revolut (includes `id`, `public_id`, `state`, etc.)
+**Response:** Order object from Revolut (includes `id`, `public_id`, `state`, etc.)
 
 ---
 
@@ -264,7 +212,7 @@ Logs a checkout abandonment event.
 
 ### `POST /api/webhooks`
 
-Receives and verifies webhook events from Revolut. Not called directly — events are forwarded by the smee.io tunnel. Verifies the `revolut-signature` header using HMAC-SHA256 before updating order status.
+Receives and verifies webhook events from Revolut. Events are forwarded by the smee.io tunnel. Verifies the `revolut-signature` header using HMAC-SHA256 before updating order status.
 
 ---
 

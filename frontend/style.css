@@ -165,7 +165,7 @@ body {
   display: none !important;
 }
 
-/* --- MODAL STYLES --- */
+/* Modal */
 .modal-overlay {
   position: fixed;
   top: 0;

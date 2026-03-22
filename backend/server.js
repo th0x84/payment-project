@@ -6,9 +6,9 @@ require("dotenv").config();
 const app = express();
 const PORT = process.env.BACKEND_PORT || 3001;
 
-// Middlewares
 app.use(cors());
-// Preserve raw body for webhook verification
+
+// need raw body for webhook signature verification
 app.use(
   express.json({
     verify: (req, res, buf) => {
@@ -21,15 +21,13 @@ const REVOLUT_SECRET_KEY = process.env.REVOLUT_SECRET_KEY;
 const REVOLUT_PUBLIC_KEY = process.env.REVOLUT_PUBLIC_KEY;
 const REVOLUT_WEBHOOK_SECRET = process.env.REVOLUT_WEBHOOK_SECRET;
 
-// In-memory state (Database alternative for this task)
-const ordersState = new Map();
+// quick in-memory store for order statuses
+const orders = new Map();
 
-//  Config Endpoint
 app.get("/api/config", (req, res) => {
   res.json({ publicKey: REVOLUT_PUBLIC_KEY });
 });
 
-// 2. Create Order Endpoint
 app.post("/api/orders", async (req, res) => {
   try {
     const { amount, currency } = req.body;
@@ -52,10 +50,8 @@ app.post("/api/orders", async (req, res) => {
     }
 
     const orderData = await response.json();
-
-    // Save to memory map
-    ordersState.set(orderData.id, "PENDING");
-    console.log(`✅ Order created successfully: ${orderData.id}`);
+    orders.set(orderData.id, "PENDING");
+    console.log(`[orders] created: ${orderData.id}`);
 
     res.json(orderData);
   } catch (error) {
@@ -64,33 +60,27 @@ app.post("/api/orders", async (req, res) => {
   }
 });
 
-// 3. Order Status Endpoint
 app.get("/api/orders/:id/status", (req, res) => {
-  const status = ordersState.get(req.params.id) || "NOT_FOUND";
+  const status = orders.get(req.params.id) || "NOT_FOUND";
   res.json({ id: req.params.id, status });
 });
 
-// 4. Cancel Order Endpoint (NEW - Analyzes dropOffState)
 app.patch("/api/orders/:id/cancel", (req, res) => {
   const orderId = req.params.id;
   const dropOffState = req.body.dropOffState || "unknown";
 
-  console.log(`\n=========================================`);
-  console.log(`📉 CHECKOUT ABANDONED (CANCEL EVENT)`);
-  console.log(`   Order ID: ${orderId}`);
-  console.log(`   Drop-off State: ${dropOffState}`);
-  console.log(`=========================================\n`);
-
-  // Update our source of truth
-  ordersState.set(orderId, "CANCELLED");
+  console.log(
+    `[orders] cancel event — order ${orderId} dropped off at: ${dropOffState}`,
+  );
+  orders.set(orderId, "CANCELLED");
 
   res.status(200).json({ message: "Cancellation logged successfully" });
 });
 
-// 5. Secure Webhooks Endpoint
+// webhook handler
 app.post("/api/webhooks", (req, res) => {
   if (!REVOLUT_WEBHOOK_SECRET) {
-    console.error("❌ CRITICAL: REVOLUT_WEBHOOK_SECRET is missing.");
+    console.error("Webhook secret not configured!");
     return res.status(500).send("Server misconfiguration");
   }
 
@@ -98,7 +88,7 @@ app.post("/api/webhooks", (req, res) => {
   const timestampHeader = req.headers["revolut-request-timestamp"];
 
   if (!signatureHeader || !timestampHeader) {
-    console.warn("⚠️ 401 Reject: Missing signature or timestamp headers.");
+    console.warn("Missing webhook headers, rejecting");
     return res.status(401).send("Unauthorized");
   }
 
@@ -108,7 +98,7 @@ app.post("/api/webhooks", (req, res) => {
   }
 
   if (!signature) {
-    console.warn("⚠️ 401 Reject: Invalid signature format.");
+    console.warn("Bad signature format");
     return res.status(401).send("Unauthorized");
   }
 
@@ -121,26 +111,24 @@ app.post("/api/webhooks", (req, res) => {
     .digest("hex");
 
   if (expectedSignature !== signature) {
-    console.error("🚨 401 Reject: SIGNATURE MISMATCH!");
+    console.error("Signature mismatch, rejecting");
     return res.status(401).send("Unauthorized");
   }
 
   const event = req.body;
-  console.log(`\n=========================================`);
-  console.log(`🔒 SUCCESS! Authentic Webhook verified!`);
-  console.log(`   Event: ${event.event}`);
-  console.log(`   Order ID: ${event.order_id}`);
-  console.log(`=========================================\n`);
+  console.log(
+    `[webhook] verified: ${event.event} for order ${event.order_id}`,
+  );
 
   if (event.event === "ORDER_COMPLETED" || event.event === "ORDER_AUTHORISED") {
-    ordersState.set(event.order_id, "COMPLETED");
+    orders.set(event.order_id, "COMPLETED");
   } else if (event.event === "ORDER_FAILED") {
-    ordersState.set(event.order_id, "FAILED");
+    orders.set(event.order_id, "FAILED");
   }
 
   res.status(200).send("OK");
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 Backend running on port ${PORT}`);
+  console.log(`Server listening on port ${PORT}`);
 });

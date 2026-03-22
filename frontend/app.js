@@ -2,11 +2,9 @@ const amountInput = document.getElementById("amount");
 const checkoutBtn = document.getElementById("start-checkout-btn");
 const revolutPayContainer = document.getElementById("revolut-pay-button");
 
-const SHIPPING_COST = 2.0; // Static shipping cost
+const SHIPPING_COST = 2.0;
 const BASE_URL = window.location.origin + window.location.pathname;
 
-// --- MODAL CONTROLLER ---
-// type: 'success' | 'error' | 'cancel'
 function showModal(type, message) {
   const modal = document.getElementById("result-modal");
   const icon = document.getElementById("modal-icon");
@@ -28,15 +26,12 @@ function showModal(type, message) {
   }
 
   messageEl.textContent = message;
-
-  // Trigger animation (remove hidden, then add show for CSS transition)
   modal.classList.remove("hidden");
   setTimeout(() => {
     modal.classList.add("show");
   }, 10);
 }
 
-// Close Modal (shared logic)
 function closeModal() {
   const modal = document.getElementById("result-modal");
   modal.classList.remove("show");
@@ -46,18 +41,13 @@ function closeModal() {
   }, 300);
 }
 
-// Close via "Continue Shopping" button
 document.getElementById("close-modal-btn").addEventListener("click", closeModal);
-
-// Close via ✕ button
 document.getElementById("close-modal-x").addEventListener("click", closeModal);
-
-// Close via backdrop click (clicking outside modal content)
 document.getElementById("result-modal").addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeModal();
 });
 
-// --- CHECK URL PARAMS ON PAGE LOAD (handles redirect return) ---
+// check URL params on load (handles redirect back from Revolut)
 function checkPaymentResult() {
   const params = new URLSearchParams(window.location.search);
   const paymentStatus = params.get("payment");
@@ -84,29 +74,23 @@ function checkPaymentResult() {
   return false;
 }
 
-// Run on page load — show modal if returning from a redirect
 checkPaymentResult();
-// ------------------------
 
-// Initialize Widget
 async function initRevolutPay() {
   try {
-    // Fetch Public Key dynamically from backend
     const configRes = await fetch("http://localhost:3001/api/config");
     const { publicKey } = await configRes.json();
 
-    // Initialize Revolut Payments SDK
     const { revolutPay } = await RevolutCheckout.payments({
       locale: "en",
       mode: "sandbox",
       publicToken: publicKey,
     });
 
-    // Unhide the container BEFORE mounting so the SDK can calculate dimensions
+    // swap the loading button for the actual pay button
     checkoutBtn.classList.add("hidden");
     revolutPayContainer.classList.remove("hidden");
 
-    // Mount the Revolut Pay button with redirect URLs for reliable post-payment handling
     revolutPay.mount(revolutPayContainer, {
       createOrder: async () => {
         const itemAmount = parseFloat(amountInput.value);
@@ -128,14 +112,13 @@ async function initRevolutPay() {
         return { publicId: orderData.public_id };
       },
 
-      // Redirect URLs — Revolut redirects back here after payment
       redirectUrls: {
         success: BASE_URL + "?payment=success",
         failure: BASE_URL + "?payment=failure",
         cancel: BASE_URL + "?payment=cancel",
       },
 
-      // Fallback callbacks — fire if the SDK uses popup mode instead of redirect
+      // these fire if the SDK uses popup mode instead of full redirect
       onSuccess() {
         showModal(
           "success",
@@ -163,7 +146,6 @@ async function initRevolutPay() {
   }
 }
 
-// Wait for the Revolut SDK to fully load
 function waitForSDK(timeout = 10000) {
   return new Promise((resolve, reject) => {
     const start = Date.now();
