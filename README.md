@@ -23,20 +23,20 @@ Full-stack demo of a Revolut Pay integration. A checkout page for a Manchester C
 |  Docker Compose                                                       |
 |                                                                       |
 |  +-------------------+   +-------------------+   +-----------------+  |
-|  |    Frontend        |   |    Backend         |   |    Tunnel        |
-|  |    (Nginx)         |   |    (Express)       |   |    (smee.io)     |
-|  |                    |   |                    |   |                  |
-|  |  Static HTML/CSS   |-->|  /api/config       |   |  Forwards        |
-|  |  + Revolut Pay     |   |  /api/orders       |   |  webhooks from   |
-|  |    SDK widget      |   |  /api/webhooks     |<--|  Revolut to      |
-|  |                    |   |                    |   |  localhost       |
-|  |  Port: 8080        |   |  Port: 3001        |   |                  |
+|  |    Frontend       |   |    Backend        |   |    Tunnel       |  |
+|  |    (Nginx)        |   |    (Express)      |   |    (smee.io)    |  |
+|  |                   |   |                   |   |                 |  |
+|  |  Static HTML/CSS  |-->|  /api/config      |   |  Forwards       |  |
+|  |  + Revolut Pay    |   |  /api/orders      |   |  webhooks from  |  |
+|  |    SDK widget     |   |  /api/webhooks    |<--|  Revolut to     |  |
+|  |                   |   |                   |   |  localhost      |  |
+|  |  Port: 8080       |   |  Port: 3001       |   |                 |  |
 |  +-------------------+   +-------------------+   +-----------------+  |
 |                                    |                                  |
 |                                    v                                  |
 |                          +-------------------+                        |
-|                          |  In-Memory Store   |                       |
-|                          |  (Order Status)    |                       |
+|                          |  In-Memory Store  |                        |
+|                          |  (Order Status)   |                        |
 |                          +-------------------+                        |
 +-----------------------------------------------------------------------+
                                      ^
