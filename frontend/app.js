@@ -4,6 +4,7 @@ const revolutPayContainer = document.getElementById("revolut-pay-button");
 
 const SHIPPING_COST = 2.0;
 const BASE_URL = window.location.origin + window.location.pathname;
+let lastOrderId = null;
 
 function showModal(type, message) {
   const modal = document.getElementById("result-modal");
@@ -65,6 +66,16 @@ function checkPaymentResult() {
     );
     return true;
   } else if (paymentStatus === "cancel") {
+    const storedOrderId = sessionStorage.getItem("currentOrderId");
+    const dropOffState = params.get("_rp_dos") || "unknown";
+    if (storedOrderId) {
+      fetch(`http://localhost:3001/api/orders/${storedOrderId}/cancel`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dropOffState }),
+      }).catch((err) => console.error("Failed to log cancellation:", err));
+      sessionStorage.removeItem("currentOrderId");
+    }
     showModal(
       "cancel",
       "Your payment was not completed. You can try again whenever you're ready.",
@@ -107,6 +118,8 @@ async function initRevolutPay() {
 
         if (!response.ok) throw new Error("Failed to create order");
         const orderData = await response.json();
+        lastOrderId = orderData.id;
+        sessionStorage.setItem("currentOrderId", orderData.id);
         console.log("Order created:", orderData);
 
         return { publicId: orderData.public_id };
@@ -131,7 +144,14 @@ async function initRevolutPay() {
           "There was an issue processing your payment: " + error.message,
         );
       },
-      onCancel() {
+      onCancel(dropOffState) {
+        if (lastOrderId) {
+          fetch(`http://localhost:3001/api/orders/${lastOrderId}/cancel`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ dropOffState: dropOffState || "unknown" }),
+          }).catch((err) => console.error("Failed to log cancellation:", err));
+        }
         showModal(
           "cancel",
           "Your payment was not completed. You can try again whenever you're ready.",
