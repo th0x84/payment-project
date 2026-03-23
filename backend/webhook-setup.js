@@ -1,6 +1,13 @@
+// This script registers a webhook with Revolut to receive payment events.
+// Run this script once to set up the webhook and get the signing secret.
+// Make sure to add the REVOLUT_SECRET_KEY to your .env file before running.
+
 require("dotenv").config();
 
 const REVOLUT_SECRET_KEY = process.env.REVOLUT_SECRET_KEY;
+
+// This URL is provided by smee.io and will forward events to your local server.
+// In production, replace this with your actual public URL.
 const TUNNEL_URL = "https://smee.io/Ol9PBgOanpyX1q";
 
 async function setupWebhook() {
@@ -23,7 +30,11 @@ async function setupWebhook() {
         },
         body: JSON.stringify({
           url: TUNNEL_URL,
-          events: ["ORDER_COMPLETED", "ORDER_FAILED"],
+          events: [
+            "ORDER_COMPLETED",
+            "ORDER_PAYMENT_FAILED",
+            "ORDER_PAYMENT_DECLINED",
+          ],
         }),
       },
     );
