@@ -79,6 +79,7 @@ app.patch("/api/orders/:id/cancel", (req, res) => {
 
 // webhook handler
 app.post("/api/webhooks", (req, res) => {
+  console.log("[webhook] received event:", req.body);
   if (!REVOLUT_WEBHOOK_SECRET) {
     console.error("Webhook secret not configured!");
     return res.status(500).send("Server misconfiguration");
@@ -116,13 +117,14 @@ app.post("/api/webhooks", (req, res) => {
   }
 
   const event = req.body;
-  console.log(
-    `[webhook] verified: ${event.event} for order ${event.order_id}`,
-  );
+  console.log(`[webhook] verified: ${event.event} for order ${event.order_id}`);
 
   if (event.event === "ORDER_COMPLETED" || event.event === "ORDER_AUTHORISED") {
     orders.set(event.order_id, "COMPLETED");
-  } else if (event.event === "ORDER_FAILED") {
+  } else if (
+    event.event === "ORDER_PAYMENT_DECLINED" ||
+    event.event === "ORDER_PAYMENT_FAILED"
+  ) {
     orders.set(event.order_id, "FAILED");
   }
 
